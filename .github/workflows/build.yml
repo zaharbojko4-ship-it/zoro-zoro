@@ -24,11 +24,34 @@ jobs:
         with:
           gradle-version: '8.1.1'
 
+      - name: Find or extract mod project
+        run: |
+          FOUND="$(find . -maxdepth 4 -name 'settings.gradle' -print -quit)"
+          if [ -z "$FOUND" ]; then
+            ZIP="$(find . -maxdepth 3 -name '*.zip' -print -quit)"
+            if [ -n "$ZIP" ]; then
+              echo "Extracting $ZIP..."
+              unzip -o "$ZIP" -d _extracted
+              FOUND="$(find _extracted -maxdepth 4 -name 'settings.gradle' -print -quit)"
+            fi
+          fi
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: settings.gradle and .zip not found in repo!"
+            echo "Files in root:"
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$FOUND")"
+          echo "Found project in: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
       - name: Build mod JAR
-        run: gradle build --no-daemon
+        run: |
+          cd "$PROJECT_DIR"
+          gradle build --no-daemon
 
       - name: Upload built JAR
         uses: actions/upload-artifact@v4
         with:
           name: zoro-5-forms-forge-1.20.1-jar
-          path: build/libs/zoro-5-forms-forge-1.20.1-1.0.0.jar
+          path: ${{ env.PROJECT_DIR }}/build/libs/zoro-5-forms-forge-1.20.1-1.0.0.jar
