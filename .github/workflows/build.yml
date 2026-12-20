@@ -37,7 +37,6 @@ jobs:
           fi
           if [ -z "$FOUND" ]; then
             echo "ERROR: settings.gradle and .zip not found in repo!"
-            echo "Files in root:"
             ls -la
             exit 1
           fi
@@ -48,6 +47,20 @@ jobs:
       - name: Build mod JAR
         run: |
           cd "$PROJECT_DIR"
+          python3 - <<'EOF'
+          p = "src/main/java/com/zakhar/zorospawn/entity/ZoroEntity.java"
+          old = "player -> this.isBossMode() && !player.isCreative() && !player.isSpectator()"
+          new = "target -> this.isBossMode() && target instanceof Player p && !p.isCreative() && !p.isSpectator()"
+          with open(p, "r", encoding="utf-8") as f:
+              s = f.read()
+          if old in s:
+              s = s.replace(old, new, 1)
+              with open(p, "w", encoding="utf-8") as f:
+                  f.write(s)
+              print("Patched ZoroEntity.java successfully!")
+          else:
+              print("Already patched or target line not found (continuing).")
+          EOF
           gradle build --no-daemon
 
       - name: Upload built JAR
@@ -55,8 +68,3 @@ jobs:
         with:
           name: zoro-5-forms-forge-1.20.1-jar
           path: ${{ env.PROJECT_DIR }}/build/libs/zoro-5-forms-forge-1.20.1-1.0.0.jar
-          - name: Build mod JAR
-        run: |
-          cd "$PROJECT_DIR"
-          python3 -c "p='src/main/java/com/zakhar/zorospawn/entity/ZoroEntity.java'; s=open(p).read().replace('player -> this.isBossMode() && !player.isCreative() && !player.isSpectator()', 'target -> this.isBossMode() && target instanceof Player p && !p.isCreative() && !p.isSpectator()'); open(p,'w').write(s)"
-          gradle build --no-daemon
